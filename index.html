@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SnapCode — Turn Code Into Shareable Images</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: #0b0f19; color: #f8fafc; min-height: 100vh;
+        display: flex; flex-direction: column;
+      }
+      header {
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        padding: 16px 28px; border-bottom: 1px solid rgba(255,255,255,0.08);
+        background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; }
+      .logo {
+        width: 34px; height: 34px; border-radius: 10px;
+        background: linear-gradient(135deg, #6366f1, #ec4899);
+        display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      }
+      .brand h1 { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+      .brand small { display: block; font-size: 11px; color: #94a3b8; font-weight: 500; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+      button {
+        font-family: inherit; font-size: 13px; font-weight: 700; border: none;
+        padding: 9px 16px; border-radius: 10px; cursor: pointer;
+        transition: transform 0.12s ease, opacity 0.15s ease;
+      }
+      button:active { transform: scale(0.97); }
+      .btn-primary {
+        background: linear-gradient(135deg, #6366f1, #ec4899); color: #fff;
+        box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+      }
+      .btn-secondary {
+        background: rgba(255,255,255,0.09); color: #f8fafc;
+        border: 1px solid rgba(255,255,255,0.14);
+      }
+      main {
+        flex: 1; display: grid; grid-template-columns: 320px 1fr; gap: 0;
+        min-height: calc(100vh - 67px);
+      }
+      .controls {
+        padding: 22px; border-right: 1px solid rgba(255,255,255,0.08);
+        background: #0f172a; display: flex; flex-direction: column; gap: 18px;
+      }
+      .group label {
+        display: block; font-size: 11px; text-transform: uppercase;
+        letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; margin-bottom: 8px;
+      }
+      .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .swatch {
+        height: 36px; border-radius: 9px; cursor: pointer;
+        border: 2px solid transparent; transition: transform 0.12s ease;
+      }
+      .swatch:hover { transform: scale(1.04); }
+      .swatch.active { border-color: #fff; }
+      input[type="text"], select, textarea {
+        width: 100%; background: #1e293b; color: #f8fafc;
+        border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+        padding: 9px 12px; font-size: 13px; font-family: inherit; outline: none;
+      }
+      input[type="text"]:focus, select:focus, textarea:focus { border-color: #6366f1; }
+      textarea {
+        font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+        line-height: 1.55; min-height: 220px; resize: vertical;
+      }
+      input[type="range"] { width: 100%; accent-color: #6366f1; }
+      .stage {
+        display: grid; place-items: center; padding: 36px;
+        background: radial-gradient(circle at top, #172038, #0b0f19);
+        overflow: auto;
+      }
+      .preview-wrap {
+        border-radius: 20px; transition: all 0.2s ease;
+        box-shadow: 0 30px 70px rgba(0,0,0,0.55);
+        max-width: 100%;
+      }
+      .window {
+        border-radius: 14px; overflow: hidden; min-width: 340px; max-width: 780px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+        border: 1px solid rgba(255,255,255,0.12);
+      }
+      .win-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.06);
+      }
+      .dots { display: flex; gap: 7px; }
+      .dot { width: 11px; height: 11px; border-radius: 50%; }
+      .dot.r { background: #ff5f56; }
+      .dot.y { background: #ffbd2e; }
+      .dot.g { background: #27c93f; }
+      .win-title { font-size: 12px; font-weight: 600; opacity: 0.7; }
+      pre {
+        font-family: 'JetBrains Mono', monospace;
+        margin: 0; padding: 20px 22px; white-space: pre-wrap; word-break: break-word;
+        line-height: 1.6;
+      }
+      .toast {
+        position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+        background: #22c55e; color: #052e16; font-weight: 800; font-size: 13px;
+        padding: 10px 18px; border-radius: 999px; opacity: 0;
+        transition: opacity 0.2s; pointer-events: none; z-index: 50;
+      }
+      .toast.show { opacity: 1; }
+      @media (max-width: 860px) {
+        main { grid-template-columns: 1fr; }
+        .controls { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.08); }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="logo">✦</div>
+        <div>
+          <h1>SnapCode</h1>
+          <small>Turn code into viral screenshots</small>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-secondary" id="copyBtn">📋 Copy Image</button>
+        <button class="btn-primary" id="downloadBtn">⬇ Download PNG</button>
+      </div>
+    </header>
+
+    <main>
+      <aside class="controls">
+        <div class="group">
+          <label>Backdrop Theme</label>
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <div class="group">
+          <label>Window Style</label>
+          <select id="themeSelect">
+            <option value="dark">Midnight Dark</option>
+            <option value="light">Clean Light</option>
+          </select>
+        </div>
+        <div class="group">
+          <label>Window Title</label>
+          <input type="text" id="titleInput" value="app.js" />
+        </div>
+        <div class="group">
+          <label>Padding: <span id="padVal">48</span>px</label>
+          <input type="range" id="padRange" min="20" max="80" value="48" />
+        </div>
+        <div class="group">
+          <label>Font Size: <span id="fontVal">15</span>px</label>
+          <input type="range" id="fontRange" min="12" max="22" value="15" />
+        </div>
+        <div class="group">
+          <label>Your Code</label>
+          <textarea id="codeInput">// Turn any snippet into a shareable card!
+const launch = async (idea) => {
+  const app = await build(idea);
+  const users = await share(app);
+  return { status: "viral 🚀", users };
+};
+
+launch("SnapCode");</textarea>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <div class="preview-wrap" id="previewWrap">
+          <div class="window" id="winCard">
+            <div class="win-bar">
+              <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+              <div class="win-title" id="winTitle">app.js</div>
+              <div style="width:45px"></div>
+            </div>
+            <pre id="codePreview"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast">Done!</div>
+
+    <script>
+      const GRADIENTS = [
+        { name: 'Aurora', c1: '#6366f1', c2: '#ec4899' },
+        { name: 'Ocean', c1: '#0ea5e9', c2: '#2563eb' },
+        { name: 'Sunset', c1: '#f97316', c2: '#e11d48' },
+        { name: 'Emerald', c1: '#10b981', c2: '#0f766e' },
+        { name: 'Peach', c1: '#fb7185', c2: '#fbbf24' },
+        { name: 'Slate', c1: '#334155', c2: '#0f172a' },
+      ];
+
+      let activeGrad = GRADIENTS[0];
+      const swatchesEl = document.getElementById('swatches');
+      const previewWrap = document.getElementById('previewWrap');
+      const winCard = document.getElementById('winCard');
+      const winTitle = document.getElementById('winTitle');
+      const codePreview = document.getElementById('codePreview');
+      const codeInput = document.getElementById('codeInput');
+      const titleInput = document.getElementById('titleInput');
+      const themeSelect = document.getElementById('themeSelect');
+      const padRange = document.getElementById('padRange');
+      const fontRange = document.getElementById('fontRange');
+      const padVal = document.getElementById('padVal');
+      const fontVal = document.getElementById('fontVal');
+      const toastEl = document.getElementById('toast');
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      GRADIENTS.forEach((g, idx) => {
+        const el = document.createElement('div');
+        el.className = 'swatch' + (idx === 0 ? ' active' : '');
+        el.style.background = `linear-gradient(135deg, ${g.c1}, ${g.c2})`;
+        el.title = g.name;
+        el.addEventListener('click', () => {
+          document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+          el.classList.add('active');
+          activeGrad = g;
+          renderPreview();
+        });
+        swatchesEl.appendChild(el);
+      });
+
+      function renderPreview() {
+        const pad = Number(padRange.value);
+        const fs = Number(fontRange.value);
+        const isDark = themeSelect.value === 'dark';
+        padVal.textContent = pad;
+        fontVal.textContent = fs;
+        previewWrap.style.padding = `${pad}px`;
+        previewWrap.style.background = `linear-gradient(135deg, ${activeGrad.c1}, ${activeGrad.c2})`;
+        winCard.style.background = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+        winCard.style.color = isDark ? '#e2e8f0' : '#0f172a';
+        winTitle.textContent = titleInput.value || 'untitled';
+        codePreview.style.fontSize = `${fs}px`;
+        codePreview.textContent = codeInput.value;
+      }
+
+      [codeInput, titleInput, themeSelect, padRange, fontRange].forEach(el => el.addEventListener('input', renderPreview));
+      renderPreview();
+
+      // Render crisp 2x PNG via HTML5 Canvas (100% offline, no external libs)
+      function exportCanvas() {
+        const pad = Number(padRange.value);
+        const fs = Number(fontRange.value);
+        const isDark = themeSelect.value === 'dark';
+        const lines = codeInput.value.split('\n');
+        const lineH = Math.round(fs * 1.6);
+        const dpr = 2;
+
+        const tmp = document.createElement('canvas').getContext('2d');
+        tmp.font = `500 ${fs}px "JetBrains Mono", Consolas, monospace`;
+        const maxLineW = Math.max(260, ...lines.map(l => tmp.measureText(l).width));
+        const winW = Math.ceil(maxLineW + 48);
+        const winBarH = 42;
+        const winH = winBarH + 24 + lines.length * lineH + 20;
+        const totalW = winW + pad * 2;
+        const totalH = winH + pad * 2;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = totalW * dpr;
+        canvas.height = totalH * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        // Backdrop gradient
+        const grad = ctx.createLinearGradient(0, 0, totalW, totalH);
+        grad.addColorStop(0, activeGrad.c1);
+        grad.addColorStop(1, activeGrad.c2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, totalW, totalH);
+
+        // Window shadow + card
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.42)';
+        ctx.shadowBlur = 40;
+        ctx.shadowOffsetY = 18;
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.beginPath();
+        ctx.roundRect(pad, pad, winW, winH, 14);
+        ctx.fill();
+        ctx.restore();
+
+        // Traffic lights
+        const colors = ['#ff5f56', '#ffbd2e', '#27c93f'];
+        colors.forEach((c, i) => {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(pad + 20 + i * 18, pad + 21, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Window title
+        ctx.fillStyle = isDark ? 'rgba(226,232,240,0.65)' : 'rgba(15,23,42,0.55)';
+        ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(titleInput.value || 'untitled', pad + winW / 2, pad + 25);
+
+        // Divider
+        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+        ctx.fillRect(pad, pad + winBarH, winW, 1);
+
+        // Code text
+        ctx.textAlign = 'left';
+        ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+        ctx.font = `500 ${fs}px "JetBrains Mono", Consolas, monospace`;
+        lines.forEach((line, i) => {
+          ctx.fillText(line, pad + 24, pad + winBarH + 24 + fs + i * lineH);
+        });
+
+        return canvas;
+      }
+
+      document.getElementById('downloadBtn').addEventListener('click', () => {
+        const canvas = exportCanvas();
+        const a = document.createElement('a');
+        a.download = `${(titleInput.value || 'snapcode').replace(/[^a-z0-9._-]/gi, '_')}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        showToast('PNG downloaded! 🎉');
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        const canvas = exportCanvas();
+        canvas.toBlob(async (blob) => {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            showToast('Image copied! Ready to paste 📋');
+          } catch {
+            showToast('Use Download PNG in this browser');
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
